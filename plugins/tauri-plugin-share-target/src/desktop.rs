@@ -27,6 +27,12 @@ impl<R: Runtime> ShareTarget<R> {
         Ok(())
     }
 
+    /// Pas d'applis à choisir sur PC : renvoie toujours `None` (l'appli ouvre
+    /// alors le navigateur).
+    pub fn open_in_app(&self, _url: String, _packages: Vec<String>) -> Result<Option<String>> {
+        Ok(None)
+    }
+
     /// Le gestionnaire n'est jamais appelé sur PC.
     pub fn on_share<F: Fn(Share) + Send + Sync + 'static>(&self, _handler: F) -> Result<()> {
         Ok(())

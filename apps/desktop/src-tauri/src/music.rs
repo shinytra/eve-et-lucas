@@ -19,6 +19,8 @@ use couple_core::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
+#[cfg(mobile)]
+use tauri_plugin_share_target::ShareTargetExt;
 
 use crate::{now_ms, store::AppState};
 
@@ -211,18 +213,48 @@ pub fn delete_music(state: State<'_, Arc<AppState>>, id: String) -> Result<(), S
     Ok(())
 }
 
-/// Ouvre le morceau dans YouTube Music (l'appli sur téléphone si elle est
-/// installée, le navigateur sur PC).
+/// Applis YouTube Music essayées dans l'ordre sur téléphone : Morphe
+/// (version modifiée qu'utilisent Eve et Lucas), ReVanced, puis l'appli
+/// officielle. Une appli modifiée ne peut pas être « l'appli par défaut » des
+/// liens music.youtube.com : sans ce choix, Android ouvrirait le navigateur.
+#[cfg(mobile)]
+const MUSIC_APPS: [&str; 3] = [
+    "app.morphe.android.apps.youtube.music",
+    "app.revanced.android.apps.youtube.music",
+    "com.google.android.apps.youtube.music",
+];
+
+/// Ouvre le morceau dans YouTube Music (Morphe ou l'appli officielle sur
+/// téléphone, le navigateur sur PC ou si aucune n'est installée).
 #[tauri::command]
-pub fn open_music(
+pub async fn open_music(
     app: AppHandle,
     state: State<'_, Arc<AppState>>,
     id: String,
 ) -> Result<(), String> {
     let music = state.music.lock().get(&id).map_err(|e| e.to_string())?;
     let link = Link::from_code(&music.link).ok_or_else(|| "Lien invalide".to_owned())?;
+    let url = link.url();
+    // Sur téléphone seulement (le plugin n'existe pas sur PC). Appel
+    // bloquant vers Android : hors du fil principal.
+    #[cfg(mobile)]
+    {
+        let (handle, target) = (app.clone(), url.clone());
+        let opened = tauri::async_runtime::spawn_blocking(move || {
+            handle
+                .share_target()
+                .open_in_app(target, MUSIC_APPS.iter().map(|p| (*p).to_owned()).collect())
+        })
+        .await;
+        match opened {
+            Ok(Ok(Some(_))) => return Ok(()),
+            Ok(Ok(None)) => {}
+            Ok(Err(e)) => eprintln!("Ouverture dans l'appli YouTube Music impossible : {e}"),
+            Err(e) => eprintln!("Ouverture dans l'appli YouTube Music impossible : {e}"),
+        }
+    }
     app.opener()
-        .open_url(link.url(), None::<&str>)
+        .open_url(url, None::<&str>)
         .map_err(|e| format!("Impossible d'ouvrir YouTube Music : {e}"))
 }
 
