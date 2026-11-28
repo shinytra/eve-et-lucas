@@ -41,6 +41,16 @@ impl<R: Runtime> ShareTarget<R> {
             .map_err(Into::into)
     }
 
+    /// Ouvre `url` dans la première appli installée de `packages` (dans
+    /// l'ordre) qui sait l'ouvrir. Renvoie le paquet choisi, ou `None` si
+    /// aucune n'est installée (à l'appelant d'ouvrir le navigateur).
+    pub fn open_in_app(&self, url: String, packages: Vec<String>) -> Result<Option<String>> {
+        self.0
+            .run_mobile_plugin::<OpenedPayload>("openInApp", OpenArgs { url, packages })
+            .map(|p| p.opened)
+            .map_err(Into::into)
+    }
+
     /// `handler` est appelé à chaque partage reçu pendant que l'appli tourne
     /// (le partage reste aussi lisible avec `peek_shares`).
     pub fn on_share<F: Fn(Share) + Send + Sync + 'static>(&self, handler: F) -> Result<()> {

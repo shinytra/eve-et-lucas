@@ -22,6 +22,21 @@ pub(crate) struct AckArgs {
     pub ids: Vec<String>,
 }
 
+#[derive(Debug, Serialize)]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) struct OpenArgs {
+    pub url: String,
+    pub packages: Vec<String>,
+}
+
+/// Réponse de `openInApp` : le paquet de l'appli ouverte, s'il y en a une.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) struct OpenedPayload {
+    #[serde(default)]
+    pub opened: Option<String>,
+}
+
 /// Réponse de `peekShares` côté Kotlin : chaque partage est lu à part, pour
 /// qu'une entrée illisible soit ignorée sans faire perdre les autres.
 #[derive(Debug, Deserialize)]
@@ -80,6 +95,26 @@ mod tests {
         assert_eq!(ids, vec!["a", "c"]);
         let empty: SharesPayload = serde_json::from_str("{}").unwrap();
         assert!(empty.into_shares().is_empty());
+    }
+
+    #[test]
+    fn ouverture_dans_une_appli() {
+        assert_eq!(
+            serde_json::to_value(OpenArgs {
+                url: "https://music.youtube.com/watch?v=dQw4w9WgXcQ".into(),
+                packages: vec!["a.b".into()],
+            })
+            .unwrap(),
+            serde_json::json!({ "url": "https://music.youtube.com/watch?v=dQw4w9WgXcQ", "packages": ["a.b"] })
+        );
+        let p: OpenedPayload = serde_json::from_str(r#"{"opened":"a.b"}"#).unwrap();
+        assert_eq!(p.opened.as_deref(), Some("a.b"));
+        let none: OpenedPayload = serde_json::from_str(r#"{"opened":null}"#).unwrap();
+        assert!(none.opened.is_none());
+        assert!(serde_json::from_str::<OpenedPayload>("{}")
+            .unwrap()
+            .opened
+            .is_none());
     }
 
     #[test]

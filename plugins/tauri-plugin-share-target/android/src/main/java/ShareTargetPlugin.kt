@@ -1,6 +1,9 @@
 package fr.eveetlucas.sharetarget
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
@@ -11,6 +14,12 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+
+@InvokeArg
+class OpenInAppArgs {
+  var url: String? = null
+  var packages: List<String>? = null
+}
 
 @InvokeArg
 class AckSharesArgs {
@@ -53,6 +62,41 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
     for (share in ShareStore.peek(activity)) shares.put(share.toJson())
     val result = JSObject()
     result.put("shares", shares)
+    invoke.resolve(result)
+  }
+
+  /**
+   * Ouvre le lien dans la première appli de la liste qui est installée et sait
+   * l'ouvrir (par exemple Morphe YouTube Music avant l'appli officielle : une
+   * appli modifiée ne peut pas être « l'appli par défaut » des liens
+   * music.youtube.com, Android ouvrirait sinon le navigateur).
+   */
+  @Command
+  fun openInApp(invoke: Invoke) {
+    val args = invoke.parseArgs(OpenInAppArgs::class.java)
+    val url = args.url
+    // Seulement des liens YouTube Music (préparés par le cœur Rust).
+    if (url == null || !url.startsWith("https://music.youtube.com/")) {
+      invoke.reject("Lien refusé.")
+      return
+    }
+    var opened: String? = null
+    for (pkg in args.packages.orEmpty()) {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .setPackage(pkg)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try {
+        activity.startActivity(intent)
+        opened = pkg
+        break
+      } catch (e: ActivityNotFoundException) {
+        // Pas installée (ou ne sait pas ouvrir ce lien) : la suivante.
+      } catch (e: SecurityException) {
+        Log.w(TAG, "Appli $pkg refusée", e)
+      }
+    }
+    val result = JSObject()
+    result.put("opened", opened)
     invoke.resolve(result)
   }
 
