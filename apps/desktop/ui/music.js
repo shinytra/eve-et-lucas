@@ -166,7 +166,8 @@
     if (music.thumbnail) {
       const img = el("img");
       img.alt = "";
-      img.loading = "lazy";
+      // Pas de loading="lazy" : une image hors de la page ne se charge jamais,
+      // et celle-ci n'y entre qu'une fois chargée.
       img.referrerPolicy = "no-referrer";
       img.addEventListener("load", () => box.replaceChildren(img));
       img.src = music.thumbnail;
