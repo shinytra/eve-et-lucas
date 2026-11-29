@@ -16,6 +16,12 @@ use crate::{sync::Syncable, Error, Result};
 /// Longueur maximale du titre d'une tâche, en caractères.
 pub const MAX_TITLE: usize = 200;
 
+/// Longueur maximale du nom d'un groupe de tâches, en caractères.
+pub const MAX_GROUP: usize = 40;
+
+/// Durée estimée maximale d'une tâche : 24 h, en minutes.
+pub const MAX_DURATION_MIN: u32 = 24 * 60;
+
 /// Une tâche commune.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hydrate, Reconcile)]
 pub struct Task {
@@ -33,6 +39,14 @@ pub struct Task {
     pub done_at: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Nom du groupe (« Travail »…), ou aucun. Un simple texte : deux appareils
+    /// qui écrivent le même nom se retrouvent dans le même groupe, sans liste à
+    /// fusionner. `Option` pour relire les tâches créées avant les groupes.
+    #[autosurgeon(missing = "Default::default")]
+    pub group: Option<String>,
+    /// Durée estimée en minutes, ou aucune (même raison pour l'`Option`).
+    #[autosurgeon(missing = "Default::default")]
+    pub duration_min: Option<u32>,
 }
 
 /// Le document des tâches communes. Comme pour [`crate::NotesDoc`], `Clone`
@@ -111,7 +125,7 @@ impl TasksDoc {
             .ok_or_else(|| Error::TaskNotFound(id.to_owned()))
     }
 
-    /// Ajoute une tâche et la renvoie.
+    /// Ajoute une tâche sans groupe ni durée et la renvoie.
     pub fn add(
         &mut self,
         author: &str,
@@ -120,7 +134,26 @@ impl TasksDoc {
         due_at: Option<i64>,
         now_ms: i64,
     ) -> Result<Task> {
+        self.add_planned(author, title, assignee, due_at, "", None, now_ms)
+    }
+
+    /// Ajoute une tâche programmée : `due_at` est l'heure prévue (et du
+    /// rappel), `group` un nom de groupe (vide = aucun), `duration_min` le
+    /// temps estimé.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_planned(
+        &mut self,
+        author: &str,
+        title: &str,
+        assignee: &str,
+        due_at: Option<i64>,
+        group: &str,
+        duration_min: Option<u32>,
+        now_ms: i64,
+    ) -> Result<Task> {
         let title = clean_title(title)?;
+        let group = clean_group(group)?;
+        let duration_min = clean_duration(duration_min)?;
         let author = author.trim();
         if author.is_empty() {
             return Err(Error::MissingAuthor);
@@ -136,12 +169,15 @@ impl TasksDoc {
             done_at: None,
             created_at: now_ms,
             updated_at: now_ms,
+            group,
+            duration_min,
         };
         reconcile_prop(&mut self.doc, ROOT, task.id.as_str(), &task)?;
         Ok(task)
     }
 
-    /// Modifie le titre, la personne et l'échéance d'une tâche.
+    /// Modifie le titre, la personne et l'échéance d'une tâche ; son groupe et
+    /// sa durée sont gardés (voir [`TasksDoc::update_planned`] pour les changer).
     pub fn update(
         &mut self,
         id: &str,
@@ -150,11 +186,40 @@ impl TasksDoc {
         due_at: Option<i64>,
         now_ms: i64,
     ) -> Result<Task> {
+        let task = self.get(id)?;
+        let group = task.group.unwrap_or_default();
+        self.update_planned(
+            id,
+            title,
+            assignee,
+            due_at,
+            &group,
+            task.duration_min,
+            now_ms,
+        )
+    }
+
+    /// Modifie tout ce qu'on peut régler sur une tâche.
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_planned(
+        &mut self,
+        id: &str,
+        title: &str,
+        assignee: &str,
+        due_at: Option<i64>,
+        group: &str,
+        duration_min: Option<u32>,
+        now_ms: i64,
+    ) -> Result<Task> {
         let title = clean_title(title)?;
+        let group = clean_group(group)?;
+        let duration_min = clean_duration(duration_min)?;
         let mut task = self.get(id)?;
         task.title = title;
         task.assignee = assignee.trim().to_owned();
         task.due_at = due_at;
+        task.group = group;
+        task.duration_min = duration_min;
         task.updated_at = now_ms;
         reconcile_prop(&mut self.doc, ROOT, id, &task)?;
         Ok(task)
@@ -205,6 +270,15 @@ impl TasksDoc {
             .collect()
     }
 
+    /// Noms des groupes utilisés, sans doublon, triés sans tenir compte de la
+    /// casse (pour proposer les noms déjà pris).
+    pub fn groups(&self) -> Vec<String> {
+        let mut groups: Vec<String> = self.list().into_iter().filter_map(|t| t.group).collect();
+        groups.sort_by_key(|g| (g.to_lowercase(), g.clone()));
+        groups.dedup();
+        groups
+    }
+
     pub fn merge(&mut self, other: &mut TasksDoc) -> Result<()> {
         self.doc.merge(&mut other.doc)?;
         Ok(())
@@ -226,6 +300,27 @@ fn clean_title(title: &str) -> Result<String> {
         return Err(Error::TaskTooLong(MAX_TITLE));
     }
     Ok(title.to_owned())
+}
+
+/// Nom de groupe nettoyé : espaces en trop retirés, vide = aucun groupe.
+fn clean_group(group: &str) -> Result<Option<String>> {
+    let group = group.split_whitespace().collect::<Vec<_>>().join(" ");
+    if group.is_empty() {
+        return Ok(None);
+    }
+    if group.chars().count() > MAX_GROUP {
+        return Err(Error::TaskGroupTooLong(MAX_GROUP));
+    }
+    Ok(Some(group))
+}
+
+fn clean_duration(duration_min: Option<u32>) -> Result<Option<u32>> {
+    match duration_min {
+        Some(minutes) if minutes == 0 || minutes > MAX_DURATION_MIN => {
+            Err(Error::TaskDurationInvalid(MAX_DURATION_MIN))
+        }
+        other => Ok(other),
+    }
 }
 
 #[cfg(test)]
@@ -406,5 +501,124 @@ mod tests {
         sync_pair(&mut pc, &mut phone);
         assert_eq!(pc.list(), phone.list());
         assert_eq!(pc.list().len(), 2);
+    }
+
+    #[test]
+    fn planned_tasks_keep_group_and_duration() {
+        let mut doc = TasksDoc::new();
+        let task = doc
+            .add_planned(
+                "Lucas",
+                "Rapport",
+                "",
+                Some(100),
+                "  Travail  ",
+                Some(90),
+                1,
+            )
+            .unwrap();
+        assert_eq!(task.group.as_deref(), Some("Travail"));
+        assert_eq!(task.duration_min, Some(90));
+        let reloaded = TasksDoc::load(&doc.save()).unwrap();
+        assert_eq!(reloaded.get(&task.id).unwrap(), task);
+
+        let edited = doc
+            .update_planned(&task.id, "Rapport", "", Some(100), "Maison", None, 2)
+            .unwrap();
+        assert_eq!(edited.group.as_deref(), Some("Maison"));
+        assert_eq!(edited.duration_min, None);
+        // `update` ne touche ni au groupe ni à la durée ; groupe vide = aucun.
+        let kept = doc.update(&task.id, "Rapport 2", "", None, 3).unwrap();
+        assert_eq!(kept.group.as_deref(), Some("Maison"));
+        let ungrouped = doc
+            .update_planned(&task.id, "Rapport", "", None, " ", Some(5), 4)
+            .unwrap();
+        assert_eq!(ungrouped.group, None);
+    }
+
+    #[test]
+    fn rejects_invalid_group_and_duration() {
+        let mut doc = TasksDoc::new();
+        let long = "g".repeat(MAX_GROUP + 1);
+        assert!(matches!(
+            doc.add_planned("Eve", "A", "", None, &long, None, 1),
+            Err(Error::TaskGroupTooLong(_))
+        ));
+        for minutes in [0, MAX_DURATION_MIN + 1] {
+            assert!(matches!(
+                doc.add_planned("Eve", "A", "", None, "", Some(minutes), 1),
+                Err(Error::TaskDurationInvalid(_))
+            ));
+        }
+        assert!(doc
+            .add_planned("Eve", "A", "", None, "", Some(MAX_DURATION_MIN), 1)
+            .is_ok());
+        assert!(doc.list().len() == 1);
+    }
+
+    #[test]
+    fn groups_are_listed_once() {
+        let mut doc = TasksDoc::new();
+        doc.add_planned("Eve", "A", "", None, "Travail", None, 1)
+            .unwrap();
+        doc.add_planned("Eve", "B", "", None, "Travail", None, 2)
+            .unwrap();
+        doc.add_planned("Eve", "C", "", None, "courses", None, 3)
+            .unwrap();
+        doc.add("Eve", "D", "", None, 4).unwrap();
+        assert_eq!(doc.groups(), vec!["courses", "Travail"]);
+    }
+
+    /// Une tâche écrite avant les groupes (sans ces champs) reste lisible.
+    #[test]
+    fn old_tasks_without_new_fields_are_readable() {
+        #[derive(Reconcile)]
+        struct OldTask {
+            id: String,
+            title: String,
+            author: String,
+            assignee: String,
+            due_at: Option<i64>,
+            done: bool,
+            done_by: String,
+            done_at: Option<i64>,
+            created_at: i64,
+            updated_at: i64,
+        }
+        let mut doc = TasksDoc::new();
+        let old = OldTask {
+            id: "ancienne".into(),
+            title: "Vieille tâche".into(),
+            author: "Eve".into(),
+            assignee: String::new(),
+            due_at: None,
+            done: false,
+            done_by: String::new(),
+            done_at: None,
+            created_at: 1,
+            updated_at: 1,
+        };
+        reconcile_prop(&mut doc.doc, ROOT, "ancienne", &old).unwrap();
+        let task = doc.get("ancienne").unwrap();
+        assert_eq!(task.group, None);
+        assert_eq!(task.duration_min, None);
+        assert_eq!(doc.unreadable_count(), 0);
+    }
+
+    #[test]
+    fn concurrent_group_and_done_converge() {
+        let mut pc = TasksDoc::new();
+        let task = pc.add("Lucas", "Rapport", "", None, 1).unwrap();
+        let mut phone = pc.fork();
+        pc.update_planned(&task.id, "Rapport", "", None, "Travail", Some(60), 2)
+            .unwrap();
+        phone.set_done(&task.id, true, "Eve", 3).unwrap();
+        pc.merge(&mut phone).unwrap();
+        phone.merge(&mut pc).unwrap();
+        assert_eq!(pc.list(), phone.list());
+        let merged = pc.get(&task.id).unwrap();
+        assert!(merged.done);
+        assert_eq!(merged.group.as_deref(), Some("Travail"));
+        assert_eq!(merged.duration_min, Some(60));
     }
 }

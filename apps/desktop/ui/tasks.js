@@ -10,6 +10,9 @@
   const titleInput = $("task-title");
   const assigneeSelect = $("task-assignee");
   const dueInput = $("task-due");
+  const durationInput = $("task-duration");
+  const groupInput = $("task-group");
+  const groupOptions = $("task-groups");
   const saveButton = $("task-save");
   const cancelButton = $("task-cancel");
   const errorBox = $("task-error");
@@ -57,9 +60,25 @@
     titleInput.value = task.title;
     assigneeSelect.value = task.assignee;
     dueInput.value = task.due_at == null ? "" : toInputValue(task.due_at);
+    durationInput.value = task.duration_min ?? "";
+    groupInput.value = task.group ?? "";
     saveButton.textContent = "Enregistrer";
     window.__ui?.ouvrir(form);
     titleInput.focus();
+  }
+
+  // 90 -> « 1 h 30 », 45 -> « 45 min ».
+  function formatDuration(minutes) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    if (h === 0) return `${m} min`;
+    return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+  }
+
+  // Heure de fin ; avec la date si elle tombe un autre jour que le début.
+  function formatEnd(startMs, endMs) {
+    const sameDay = new Date(startMs).toDateString() === new Date(endMs).toDateString();
+    return sameDay ? new Date(endMs).toLocaleTimeString("fr-FR", { timeStyle: "short" }) : formatDate(endMs);
   }
 
   function meta(task) {
@@ -68,7 +87,12 @@
       parts.push(`Faite par ${task.done_by || "?"} le ${formatDate(task.done_at ?? task.updated_at)}`);
     } else if (task.due_at != null) {
       const late = task.due_at <= Date.now();
-      parts.push(`${late ? "En retard depuis" : "Rappel"} le ${formatDate(task.due_at)}`);
+      parts.push(`${late ? "En retard depuis" : "Prévue"} le ${formatDate(task.due_at)}`);
+    }
+    if (task.duration_min != null) {
+      // Avec une heure prévue, on ajoute l'heure de fin.
+      const end = task.due_at != null && !task.done ? ` (fin vers ${formatEnd(task.due_at, task.due_at + task.duration_min * 60_000)})` : "";
+      parts.push(`Durée ${formatDuration(task.duration_min)}${end}`);
     }
     return parts.join(" · ");
   }
@@ -85,63 +109,115 @@
     return true;
   }
 
+  // Tâches rangées par groupe (ordre alphabétique, « Sans groupe » à la fin) ;
+  // l'ordre du cœur est gardé dans chaque groupe. Sans aucun groupe : liste simple.
+  const NO_GROUP = "Sans groupe";
+  const compareNames = (a, b) => a.localeCompare(b, "fr", { sensitivity: "base" });
+  // Première graphie vue pour chaque nom, sans tenir compte de la casse.
+  const spellings = new Map();
+  function canonical(group) {
+    if (!group) return "";
+    const key = group.toLocaleLowerCase("fr");
+    if (!spellings.has(key)) spellings.set(key, group);
+    return spellings.get(key);
+  }
+  function sections(tasks) {
+    const byGroup = new Map();
+    for (const task of tasks) {
+      // « Travail » et « travail » (écrits sur deux appareils) forment un seul groupe.
+      const key = canonical(task.group);
+      if (!byGroup.has(key)) byGroup.set(key, []);
+      byGroup.get(key).push(task);
+    }
+    const names = [...byGroup.keys()].filter((k) => k !== "").sort(compareNames);
+    if (names.length === 0) return [[null, tasks]];
+    if (byGroup.has("")) names.push("");
+    return names.map((name) => [name === "" ? NO_GROUP : name, byGroup.get(name)]);
+  }
+
+  function groupHeading(name, tasks) {
+    const h = document.createElement("li");
+    h.className = "groupe";
+    const todo = tasks.filter((t) => !t.done);
+    const minutes = todo.reduce((sum, t) => sum + (t.duration_min ?? 0), 0);
+    const title = document.createElement("h3");
+    title.textContent = name;
+    const info = document.createElement("span");
+    info.className = "meta";
+    info.textContent = `${todo.length} à faire` + (minutes > 0 ? ` · ${formatDuration(minutes)}` : "");
+    h.append(title, info);
+    return h;
+  }
+
   function render(tasks) {
-    list.replaceChildren(
-      ...tasks.map((task) => {
-        const li = document.createElement("li");
-        li.className = "task";
-        li.classList.toggle("done", task.done);
-        li.classList.toggle("late", !task.done && task.due_at != null && task.due_at <= Date.now());
-        if (justChecked.delete(task.id)) li.classList.add("vient-cocher");
-
-        const check = document.createElement("input");
-        check.type = "checkbox";
-        check.checked = task.done;
-        check.setAttribute("aria-label", task.done ? `Décocher « ${task.title} »` : `Cocher « ${task.title} »`);
-        check.addEventListener("change", async () => {
-          check.disabled = true;
-          if (check.checked) justChecked.add(task.id);
-          const ok = await run(() => invoke("set_task_done", { id: task.id, done: check.checked, by: me() }));
-          if (!ok) {
-            justChecked.delete(task.id);
-            check.checked = !check.checked;
-            check.disabled = false;
-          }
-        });
-
-        const text = document.createElement("div");
-        text.className = "text";
-        const title = document.createElement("span");
-        title.className = "title";
-        title.textContent = task.title;
-        const info = document.createElement("span");
-        info.className = "meta";
-        info.textContent = meta(task);
-        text.append(title, info);
-
-        const edit = window.__ui.iconButton("modifier", `Modifier « ${task.title} »`);
-        edit.addEventListener("click", () => startEdit(task));
-
-        const del = window.__ui.iconButton("supprimer", `Supprimer « ${task.title} »`, "danger");
-        del.addEventListener("click", async () => {
-          del.disabled = true;
-          await window.__ui.sortie(li);
-          const ok = await run(() => invoke("delete_task", { id: task.id }));
-          if (!ok) {
-            del.disabled = false;
-            li.classList.remove("sortie");
-          } else if (editingId === task.id) resetForm();
-        });
-
-        const actions = document.createElement("div");
-        actions.className = "actions";
-        actions.append(edit, del);
-
-        li.append(check, text, actions);
-        return li;
+    spellings.clear();
+    groupOptions.replaceChildren(
+      ...[...new Set(tasks.map((t) => canonical(t.group)).filter(Boolean))].sort(compareNames).map((g) => {
+        const o = document.createElement("option");
+        o.value = g;
+        return o;
       }),
     );
+    const rows = sections(tasks).flatMap(([name, group]) => [
+      ...(name == null ? [] : [groupHeading(name, group)]),
+      ...group.map(taskRow),
+    ]);
+    list.replaceChildren(...rows);
     $("tasks-empty").hidden = tasks.length > 0;
+  }
+
+  function taskRow(task) {
+    const li = document.createElement("li");
+    li.className = "task";
+    li.classList.toggle("done", task.done);
+    li.classList.toggle("late", !task.done && task.due_at != null && task.due_at <= Date.now());
+    if (justChecked.delete(task.id)) li.classList.add("vient-cocher");
+
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = task.done;
+    check.setAttribute("aria-label", task.done ? `Décocher « ${task.title} »` : `Cocher « ${task.title} »`);
+    check.addEventListener("change", async () => {
+      check.disabled = true;
+      if (check.checked) justChecked.add(task.id);
+      const ok = await run(() => invoke("set_task_done", { id: task.id, done: check.checked, by: me() }));
+      if (!ok) {
+        justChecked.delete(task.id);
+        check.checked = !check.checked;
+        check.disabled = false;
+      }
+    });
+
+    const text = document.createElement("div");
+    text.className = "text";
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = task.title;
+    const info = document.createElement("span");
+    info.className = "meta";
+    info.textContent = meta(task);
+    text.append(title, info);
+
+    const edit = window.__ui.iconButton("modifier", `Modifier « ${task.title} »`);
+    edit.addEventListener("click", () => startEdit(task));
+
+    const del = window.__ui.iconButton("supprimer", `Supprimer « ${task.title} »`, "danger");
+    del.addEventListener("click", async () => {
+      del.disabled = true;
+      await window.__ui.sortie(li);
+      const ok = await run(() => invoke("delete_task", { id: task.id }));
+      if (!ok) {
+        del.disabled = false;
+        li.classList.remove("sortie");
+      } else if (editingId === task.id) resetForm();
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.append(edit, del);
+
+    li.append(check, text, actions);
+    return li;
   }
 
   async function refresh() {
@@ -165,7 +241,13 @@
       title: titleInput.value,
       assignee: assigneeSelect.value,
       dueAt: fromInputValue(dueInput.value),
+      group: groupInput.value,
+      durationMin: durationInput.value.trim() === "" ? null : Number(durationInput.value),
     };
+    if (args.durationMin !== null && !Number.isInteger(args.durationMin)) {
+      showError("La durée doit être un nombre entier de minutes.");
+      return;
+    }
     saveButton.disabled = true;
     const ok = await run(() =>
       editingId

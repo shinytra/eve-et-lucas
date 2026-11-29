@@ -54,7 +54,7 @@ await sleep(1200);
 const taches = await call("ipc_execute_command", { command: "list_tasks" });
 check("cochée depuis l'accueil : enregistrée comme faite", /Tâche accueil MCP[^}]*"done"\s*:\s*true/.test(taches) || /"done"\s*:\s*true[^}]*Tâche accueil MCP/.test(taches));
 check("et retirée de l'accueil", (await js(`(() => !!${ligne})()`)) === "false");
-check("et cochée dans l'écran Tâches", (await js("(() => [...document.querySelectorAll('#tasks li')].find(li => li.textContent.includes('Tâche accueil MCP'))?.classList.contains('done'))()")) === "true");
+check("et cochée dans l'écran Tâches", (await js("(() => [...document.querySelectorAll('#tasks li.task')].find(li => li.textContent.includes('Tâche accueil MCP'))?.classList.contains('done'))()")) === "true");
 if (id) await call("ipc_execute_command", { command: "delete_task", args: { id } });
 
 // Téléphone : onglets en bas, « Plus » pour les autres écrans, « + » flottant.

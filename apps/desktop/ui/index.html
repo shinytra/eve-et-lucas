@@ -145,8 +145,26 @@
               </select>
             </label>
             <label>
-              Rappel
+              Heure prévue (rappel)
               <input id="task-due" type="datetime-local" />
+            </label>
+            <label>
+              Durée estimée (min)
+              <input id="task-duration" type="number" inputmode="numeric" min="1" max="1440" step="5" list="task-durations" placeholder="ex. 30" />
+              <datalist id="task-durations">
+                <option value="15"></option>
+                <option value="30"></option>
+                <option value="45"></option>
+                <option value="60"></option>
+                <option value="90"></option>
+                <option value="120"></option>
+                <option value="180"></option>
+              </datalist>
+            </label>
+            <label>
+              Groupe
+              <input id="task-group" list="task-groups" maxlength="40" placeholder="ex. Travail" />
+              <datalist id="task-groups"></datalist>
             </label>
           </div>
           <div class="actions">
