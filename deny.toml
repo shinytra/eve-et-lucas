@@ -9,6 +9,10 @@ all-features = false
 # « Plus maintenu » : signalé seulement pour nos propres crates (les
 # dépendances de Tauri et d'iroh en tirent quelques-unes, sans remplaçant).
 unmaintained = "workspace"
+# Failles connues acceptées, une par une et avec la raison.
+ignore = [
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 5.0.0 (via iroh et ed25519-dalek, qui exigent ^5.0.0) : seul le mode AVX-512 est touché, jamais activé ici (aucune option --cfg curve25519_dalek_backend ni target-cpu=native dans le dépôt ni la CI). À retirer dès qu'iroh passe à une version corrigée." },
+]
 
 [licenses]
 allow = [
