@@ -166,7 +166,25 @@
               <input id="task-group" list="task-groups" maxlength="40" placeholder="ex. Travail" />
               <datalist id="task-groups"></datalist>
             </label>
+            <label>
+              Répéter
+              <select id="task-repeat">
+                <option value="">Jamais</option>
+                <option value="quotidien">Tous les jours</option>
+                <option value="hebdo">Certains jours</option>
+              </select>
+            </label>
           </div>
+          <fieldset id="task-days" class="jours" hidden>
+            <legend>Les jours (à l'heure prévue)</legend>
+            <label><input type="checkbox" value="1" /><span>Lun</span></label>
+            <label><input type="checkbox" value="2" /><span>Mar</span></label>
+            <label><input type="checkbox" value="3" /><span>Mer</span></label>
+            <label><input type="checkbox" value="4" /><span>Jeu</span></label>
+            <label><input type="checkbox" value="5" /><span>Ven</span></label>
+            <label><input type="checkbox" value="6" /><span>Sam</span></label>
+            <label><input type="checkbox" value="7" /><span>Dim</span></label>
+          </fieldset>
           <div class="actions">
             <button type="button" id="task-cancel">Annuler</button>
             <button type="submit" id="task-save">Ajouter</button>

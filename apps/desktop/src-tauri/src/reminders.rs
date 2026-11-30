@@ -378,6 +378,7 @@ mod tests {
             updated_at: 0,
             group: None,
             duration_min: None,
+            repeat: None,
         }
     }
 
@@ -396,6 +397,7 @@ mod tests {
             updated_at: 0,
             group: None,
             duration_min: None,
+            repeat: None,
         };
         assert!(is_reminder(Some(&title(&task))));
         assert!(!is_reminder(Some("Eve arrive à la maison")));

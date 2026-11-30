@@ -63,6 +63,10 @@ pub enum Error {
     TaskGroupTooLong(usize),
     #[error("la durée d'une tâche doit aller de 1 minute à {} h", .0 / 60)]
     TaskDurationInvalid(u32),
+    #[error("une tâche qui se répète a besoin d'une heure prévue")]
+    TaskRepeatNeedsDue,
+    #[error("répétition inconnue : choisir « tous les jours » ou des jours de la semaine")]
+    TaskRepeatInvalid,
     #[error("l'animé {0} n'existe pas")]
     AnimeNotFound(String),
     #[error("un animé doit avoir un titre")]
