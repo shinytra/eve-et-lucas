@@ -9,6 +9,7 @@
   const NS = "http://www.w3.org/2000/svg";
   const ICONES = {
     modifier: "M4 17.3V20h2.7l8-8-2.7-2.7ZM19.7 7a1 1 0 0 0 0-1.4l-1.3-1.3a1 1 0 0 0-1.4 0l-1.3 1.3 2.7 2.7Z",
+    ajouter: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6Z",
     supprimer: "M9 3h6l1 1h4v2H4V4h4ZM6 8h12l-1 13H7Zm4 2v9h1.5v-9Zm2.5 0v9H14v-9Z",
     telecharger: "M11 4h2v8.2l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3ZM5 18h14v2H5Z",
     cadre: "M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2ZM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5Z",

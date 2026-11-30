@@ -113,10 +113,9 @@ mod phone {
                 task_id: action.task_id,
                 at: action.at,
             };
-            match state
-                .tasks
-                .change("de cocher la tâche", |d| apply_action(d, &action, &who))
-            {
+            match state.tasks.change("de cocher la tâche", |d| {
+                apply_action(d, &action, &who, &crate::tasks::local_offset_min)
+            }) {
                 Ok(c) => {
                     changed |= c;
                     // Cochée depuis le widget : l'autre est prévenu aussi.

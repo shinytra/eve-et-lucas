@@ -165,15 +165,20 @@ pub struct WidgetAction {
 /// Applique une action du widget. Renvoie `Ok(true)` si le document a
 /// changé, `Ok(false)` si l'action est sans objet (tâche supprimée ou déjà
 /// faite entre-temps, type d'action inconnu) : elle peut être oubliée.
-pub fn apply_action(doc: &mut TasksDoc, action: &WidgetAction, who: &str) -> Result<bool> {
+pub fn apply_action(
+    doc: &mut TasksDoc,
+    action: &WidgetAction,
+    who: &str,
+    offset: crate::tasks::Offset<'_>,
+) -> Result<bool> {
     if action.kind != "done" {
         return Ok(false);
     }
     match doc.get(&action.task_id) {
         Ok(task) if task.done => Ok(false),
-        Ok(_) => doc
-            .set_done(&action.task_id, true, who, action.at)
-            .map(|_| true),
+        Ok(before) => doc
+            .set_done(&action.task_id, true, who, action.at, offset)
+            .map(|after| after != before),
         Err(Error::TaskNotFound(_)) => Ok(false),
         Err(e) => Err(e),
     }
@@ -198,7 +203,9 @@ mod tests {
             .add("Lucas", "Courses", "Lucas", Some(now + 60 * MIN), now)
             .unwrap();
         let done = tasks.add("Eve", "Fait", "", None, now).unwrap();
-        tasks.set_done(&done.id, true, "Eve", now).unwrap();
+        tasks
+            .set_done(&done.id, true, "Eve", now, &crate::tasks::utc)
+            .unwrap();
         for i in 0..10 {
             tasks.add("Eve", &format!("t{i}"), "", None, now).unwrap();
         }
@@ -392,20 +399,20 @@ mod tests {
             task_id: t.id.clone(),
             at: 5 * MIN,
         };
-        assert!(apply_action(&mut tasks, &action, "Lucas").unwrap());
+        assert!(apply_action(&mut tasks, &action, "Lucas", &crate::tasks::utc).unwrap());
         let task = tasks.get(&t.id).unwrap();
         assert!(task.done);
         assert_eq!(task.done_by, "Lucas");
         assert_eq!(task.done_at, Some(5 * MIN));
         // Deuxième fois, ou tâche supprimée, ou action inconnue : sans objet.
-        assert!(!apply_action(&mut tasks, &action, "Lucas").unwrap());
+        assert!(!apply_action(&mut tasks, &action, "Lucas", &crate::tasks::utc).unwrap());
         tasks.delete(&t.id).unwrap();
-        assert!(!apply_action(&mut tasks, &action, "Lucas").unwrap());
+        assert!(!apply_action(&mut tasks, &action, "Lucas", &crate::tasks::utc).unwrap());
         let unknown = WidgetAction {
             kind: "autre".into(),
             ..action
         };
-        assert!(!apply_action(&mut tasks, &unknown, "Lucas").unwrap());
+        assert!(!apply_action(&mut tasks, &unknown, "Lucas", &crate::tasks::utc).unwrap());
     }
 
     #[test]
@@ -420,7 +427,7 @@ mod tests {
             task_id: t.id.clone(),
             at: MIN,
         };
-        assert!(apply_action(&mut phone, &action, "Eve").unwrap());
+        assert!(apply_action(&mut phone, &action, "Eve", &crate::tasks::utc).unwrap());
         pc.update(&t.id, "Pain complet", "", None, 2 * MIN).unwrap();
         pc.merge(&mut phone).unwrap();
         phone.merge(&mut pc).unwrap();

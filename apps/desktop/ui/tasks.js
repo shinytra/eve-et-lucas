@@ -13,6 +13,9 @@
   const durationInput = $("task-duration");
   const groupInput = $("task-group");
   const groupOptions = $("task-groups");
+  const repeatSelect = $("task-repeat");
+  const daysBox = $("task-days");
+  const dayChecks = [...daysBox.querySelectorAll("input[type=checkbox]")];
   const saveButton = $("task-save");
   const cancelButton = $("task-cancel");
   const errorBox = $("task-error");
@@ -47,9 +50,54 @@
     return Number.isFinite(ms) ? ms : null;
   }
 
+  const DAY_NAMES = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+
+  // Valeur de répétition enregistrée (`quotidien`, `hebdo:1,3,5` ou vide) d'après le formulaire.
+  // Répétition inconnue (écrite par une version plus récente) : renvoyée telle quelle.
+  let keptRepeat = "";
+
+  function repeatValue() {
+    if (repeatSelect.value === "" && keptRepeat) return keptRepeat;
+    if (repeatSelect.value !== "hebdo") return repeatSelect.value;
+    const days = dayChecks.filter((c) => c.checked).map((c) => c.value);
+    return days.length ? `hebdo:${days.join(",")}` : "hebdo:";
+  }
+
+  function showRepeatDays() {
+    daysBox.hidden = repeatSelect.value !== "hebdo";
+  }
+
+  function setRepeat(value) {
+    const days = value?.startsWith("hebdo:") ? value.slice(6).split(",") : [];
+    repeatSelect.value = value === "quotidien" ? "quotidien" : days.length ? "hebdo" : "";
+    keptRepeat = value && !repeatSelect.value ? value : "";
+    for (const c of dayChecks) c.checked = days.includes(c.value);
+    showRepeatDays();
+  }
+
+  repeatSelect.addEventListener("change", () => {
+    keptRepeat = "";
+    showRepeatDays();
+    // Premier choix « Certains jours » : le jour d'aujourd'hui (ou de l'heure prévue) est coché.
+    if (repeatSelect.value === "hebdo" && !dayChecks.some((c) => c.checked)) {
+      const base = fromInputValue(dueInput.value) ?? Date.now();
+      dayChecks[(new Date(base).getDay() + 6) % 7].checked = true;
+    }
+  });
+
+  // « tous les jours », « chaque lundi, mercredi ».
+  function describeRepeat(value) {
+    if (value === "quotidien") return "Tous les jours";
+    const days = value?.startsWith("hebdo:") ? value.slice(6).split(",").map(Number) : [];
+    if (!days.length) return null;
+    return `Chaque ${days.map((d) => DAY_NAMES[d - 1]).filter(Boolean).join(", ")}`;
+  }
+
   function resetForm() {
     editingId = null;
+    keptRepeat = "";
     form.reset();
+    showRepeatDays();
     saveButton.textContent = "Ajouter";
     showError(null);
     window.__ui?.fermer(form);
@@ -62,6 +110,7 @@
     dueInput.value = task.due_at == null ? "" : toInputValue(task.due_at);
     durationInput.value = task.duration_min ?? "";
     groupInput.value = task.group ?? "";
+    setRepeat(task.repeat);
     saveButton.textContent = "Enregistrer";
     window.__ui?.ouvrir(form);
     titleInput.focus();
@@ -83,7 +132,12 @@
 
   function meta(task) {
     const parts = [task.assignee ? `Pour ${task.assignee}` : "Tous les deux"];
-    if (task.done) {
+    const repeat = task.due_at != null && !task.done ? describeRepeat(task.repeat) : null;
+    if (repeat) {
+      const late = task.due_at <= Date.now();
+      parts.push(`${repeat} · ${late ? "à faire depuis" : "prochaine fois"} le ${formatDate(task.due_at)}`);
+      if (task.done_at != null) parts.push(`Dernière fois : ${task.done_by || "?"} le ${formatDate(task.done_at)}`);
+    } else if (task.done) {
       parts.push(`Faite par ${task.done_by || "?"} le ${formatDate(task.done_at ?? task.updated_at)}`);
     } else if (task.due_at != null) {
       const late = task.due_at <= Date.now();
@@ -135,18 +189,66 @@
     return names.map((name) => [name === "" ? NO_GROUP : name, byGroup.get(name)]);
   }
 
-  function groupHeading(name, tasks) {
-    const h = document.createElement("li");
-    h.className = "groupe";
+  // Groupes repliés sur cet appareil (noms en minuscules).
+  const FOLDED_KEY = "taches-groupes-replies";
+  function foldedGroups() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]"));
+    } catch {
+      return new Set();
+    }
+  }
+  function saveFolded(set) {
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...set]));
+    } catch {
+      // Stockage indisponible : l'état n'est simplement pas retenu.
+    }
+  }
+
+  // Un bloc repliable par groupe, avec le nombre de tâches à faire et le temps estimé.
+  function groupBlock(name, tasks, folded) {
+    const li = document.createElement("li");
+    li.className = "groupe-bloc";
+    const details = document.createElement("details");
+    const key = name.toLocaleLowerCase("fr");
+    details.open = !folded.has(key);
+    details.addEventListener("toggle", () => {
+      const set = foldedGroups();
+      if (details.open) set.delete(key);
+      else set.add(key);
+      saveFolded(set);
+    });
+
     const todo = tasks.filter((t) => !t.done);
     const minutes = todo.reduce((sum, t) => sum + (t.duration_min ?? 0), 0);
+    const summary = document.createElement("summary");
     const title = document.createElement("h3");
     title.textContent = name;
     const info = document.createElement("span");
     info.className = "meta";
     info.textContent = `${todo.length} à faire` + (minutes > 0 ? ` · ${formatDuration(minutes)}` : "");
-    h.append(title, info);
-    return h;
+    summary.append(title, info);
+    if (name !== NO_GROUP) {
+      const add = window.__ui.iconButton("ajouter", `Ajouter une tâche dans « ${name} »`);
+      add.addEventListener("click", (event) => {
+        // Ne pas replier le groupe : on ouvre le formulaire avec ce groupe.
+        event.preventDefault();
+        event.stopPropagation();
+        resetForm();
+        groupInput.value = name;
+        window.__ui?.ouvrir(form);
+        titleInput.focus();
+      });
+      summary.append(add);
+    }
+
+    const inner = document.createElement("ul");
+    inner.className = "taches-groupe";
+    inner.append(...tasks.map(taskRow));
+    details.append(summary, inner);
+    li.append(details);
+    return li;
   }
 
   function render(tasks) {
@@ -158,11 +260,11 @@
         return o;
       }),
     );
-    const rows = sections(tasks).flatMap(([name, group]) => [
-      ...(name == null ? [] : [groupHeading(name, group)]),
-      ...group.map(taskRow),
-    ]);
-    list.replaceChildren(...rows);
+    const folded = foldedGroups();
+    const blocks = sections(tasks);
+    list.replaceChildren(
+      ...blocks.flatMap(([name, group]) => (name == null ? group.map(taskRow) : [groupBlock(name, group, folded)])),
+    );
     $("tasks-empty").hidden = tasks.length > 0;
   }
 
@@ -243,7 +345,12 @@
       dueAt: fromInputValue(dueInput.value),
       group: groupInput.value,
       durationMin: durationInput.value.trim() === "" ? null : Number(durationInput.value),
+      repeat: repeatValue(),
     };
+    if (args.repeat === "hebdo:") {
+      showError("Choisis au moins un jour de la semaine.");
+      return;
+    }
     if (args.durationMin !== null && !Number.isInteger(args.durationMin)) {
       showError("La durée doit être un nombre entier de minutes.");
       return;
