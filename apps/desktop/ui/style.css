@@ -1010,6 +1010,23 @@ input[type="color"] {
   background: var(--field-bg);
 }
 
+#tasks .groupe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-top: 8px;
+}
+
+#tasks .groupe:first-child {
+  margin-top: 0;
+}
+
+#tasks .groupe h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .task input[type="checkbox"] {
   width: 22px;
   height: 22px;

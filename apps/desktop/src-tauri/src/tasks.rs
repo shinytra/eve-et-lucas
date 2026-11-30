@@ -31,9 +31,20 @@ pub fn add_task(
     title: String,
     assignee: String,
     due_at: Option<i64>,
+    group: Option<String>,
+    duration_min: Option<u32>,
 ) -> Result<Task, String> {
+    let group = group.unwrap_or_default();
     let task = state.tasks.change("d'ajouter la tâche", |doc| {
-        doc.add(&author, &title, &assignee, due_at, now_ms())
+        doc.add_planned(
+            &author,
+            &title,
+            &assignee,
+            due_at,
+            &group,
+            duration_min,
+            now_ms(),
+        )
     })?;
     changed(&state);
     crate::notify::announce(&state, |me, at| Event::task_added(&task, &author, me, at));
@@ -47,9 +58,20 @@ pub fn update_task(
     title: String,
     assignee: String,
     due_at: Option<i64>,
+    group: Option<String>,
+    duration_min: Option<u32>,
 ) -> Result<Task, String> {
+    let group = group.unwrap_or_default();
     let task = state.tasks.change("de modifier la tâche", |doc| {
-        doc.update(&id, &title, &assignee, due_at, now_ms())
+        doc.update_planned(
+            &id,
+            &title,
+            &assignee,
+            due_at,
+            &group,
+            duration_min,
+            now_ms(),
+        )
     })?;
     changed(&state);
     Ok(task)

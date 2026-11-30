@@ -59,6 +59,10 @@ pub enum Error {
     EmptyTask,
     #[error("le titre d'une tâche ne doit pas dépasser {0} caractères")]
     TaskTooLong(usize),
+    #[error("le nom d'un groupe ne doit pas dépasser {0} caractères")]
+    TaskGroupTooLong(usize),
+    #[error("la durée d'une tâche doit aller de 1 minute à {} h", .0 / 60)]
+    TaskDurationInvalid(u32),
     #[error("l'animé {0} n'existe pas")]
     AnimeNotFound(String),
     #[error("un animé doit avoir un titre")]

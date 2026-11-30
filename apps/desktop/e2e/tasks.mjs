@@ -22,8 +22,8 @@ console.log(await call("driver_session", { action: "start", host: "127.0.0.1", p
 // Un écran à la fois : on va sur celui des taches.
 await js("(() => { location.hash = '#taches'; return true })()");
 await sleep(500);
-const count = async () => Number((await js("(() => document.querySelectorAll('#tasks li').length)()")).match(/\d+/)?.[0] ?? -1);
-const first = (expr) => js(`(() => { const li = document.querySelector('#tasks li'); return ${expr} })()`);
+const count = async () => Number((await js("(() => document.querySelectorAll('#tasks li.task').length)()")).match(/\d+/)?.[0] ?? -1);
+const first = (expr) => js(`(() => { const li = document.querySelector('#tasks li.task'); return ${expr} })()`);
 const n0 = await count();
 
 await js("(() => { const f = document.getElementById('task-form'); if (!f.classList.contains('ouvert')) document.querySelector('.ajouter[data-form=task-form]').click(); return true })()");
@@ -44,9 +44,9 @@ check("la commande list_tasks renvoie la tâche", ipc.includes("Tâche MCP"));
 
 await call("webview_screenshot", { format: "png", filePath: out });
 
-await call("webview_interact", { action: "click", selector: "#tasks li:first-child input[type=checkbox]" });
+await call("webview_interact", { action: "click", selector: "#tasks li.task:first-child input[type=checkbox]" });
 await sleep(800);
-const doneMeta = await js("(() => [...document.querySelectorAll('#tasks li')].find(li => li.textContent.includes('Tâche MCP'))?.querySelector('.meta').textContent)()");
+const doneMeta = await js("(() => [...document.querySelectorAll('#tasks li.task')].find(li => li.textContent.includes('Tâche MCP'))?.querySelector('.meta').textContent)()");
 check("tâche cochée : « Faite par Lucas »", /Faite par Lucas/.test(doneMeta));
 
 await js("(() => { const f = document.getElementById('task-form'); if (!f.classList.contains('ouvert')) document.querySelector('.ajouter[data-form=task-form]').click(); return true })()");
@@ -55,7 +55,7 @@ await sleep(500);
 const err = await js("(() => { const e = document.getElementById('task-error'); return e.hidden ? '' : e.textContent })()");
 check("une tâche sans titre est refusée avec un message", /doit avoir un titre/.test(err));
 
-const target = "[...document.querySelectorAll('#tasks li')].find(li => li.textContent.includes('Tâche MCP'))";
+const target = "[...document.querySelectorAll('#tasks li.task')].find(li => li.textContent.includes('Tâche MCP'))";
 await js(`(() => { ${target}.querySelector('.actions button').click(); return true })()`);
 await sleep(300);
 check("le formulaire passe en modification", (await js("(() => document.getElementById('task-save').textContent)()")).includes("Enregistrer"));
