@@ -62,7 +62,7 @@ time = "0.3"
 # Téléchargement de l'APK de mise à jour dans un fichier.
 tokio = { version = "1", features = ["fs", "io-util"] }
 # Empreinte de l'APK de mise à jour (déjà dans l'arbre des dépendances).
-sha2 = "0.10"
+sha2 = "0.11"
 
 [features]
 mcp-bridge = ["dep:tauri-plugin-mcp-bridge"]
