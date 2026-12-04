@@ -1,61 +1,76 @@
-# Eve & Lucas
+# Eve & Lucas 💞
 
-Appli pour notre couple, sur PC et Android : notes partagées, tâches communes avec rappels, partage de fichiers en P2P, sonnerie à l'arrivée à la maison et widgets partagés.
+Une appli de couple pour **Android** et **PC**, faite maison pour Eve et Lucas : notes, tâches, dates importantes, photos, lieux, musiques, animés… le tout partagé directement entre nos appareils, **sans serveur ni compte**.
 
-Écrite en Rust avec Tauri 2. Les données restent chez nous : les appareils se synchronisent directement entre eux (iroh + Automerge), et le PC sert de relais toujours allumé.
+<p align="center">
+  <img src="docs/captures/accueil-telephone.png" width="190" alt="Accueil">
+  <img src="docs/captures/taches-telephone.png" width="190" alt="Tâches par groupes">
+  <img src="docs/captures/galerie-telephone.png" width="190" alt="Galerie photos">
+  <img src="docs/captures/dates-telephone.png" width="190" alt="Dates importantes">
+</p>
 
-## État actuel
+Écrite en **Rust** avec [Tauri 2](https://tauri.app) : un seul code pour Windows, Linux et Android. Nos données restent chez nous : les appareils se synchronisent de pair à pair ([iroh](https://iroh.computer) + [Automerge](https://automerge.org)), chiffré de bout en bout. Le PC, allumé presque tout le temps, sert de « boîte aux lettres » et garde une copie de tout.
 
-L'appli PC gère des notes partagées enregistrées en local et tourne en tâche de fond : fermer la fenêtre la cache, l'icône dans la barre des tâches permet de la rouvrir ou de la quitter, et son menu propose « Lancer au démarrage de l'ordinateur ».
+## Ce que l'appli fait
 
-La partie « Tâches » permet de noter ce qu'il y a à faire, pour l'un, l'autre ou les deux, avec un rappel à une date et une heure. À l'échéance, une notification s'affiche sur chaque appareil : sur téléphone elle reste affichée jusqu'à ce que la tâche soit cochée (si on la balaie, elle revient 15 minutes plus tard), sur PC elle revient toutes les heures.
+| | |
+|---|---|
+| 📝 **Notes** | Notes partagées, fusionnées sans rien perdre même si l'on écrit chacun de son côté, hors ligne. |
+| ✅ **Tâches** | Heure prévue, durée, **groupes repliables** (« Travail »…), **répétition** (tous les jours ou certains jours), rappels par notification. |
+| 🎉 **Dates importantes** | Anniversaire de couple, anniversaires, fêtes : compte à rebours et rappel à 9 h. |
+| 🖼️ **Galerie** | Photos en vrac ou rangées dans des **albums**, visionneuse, vignettes à la volée. |
+| 📁 **Fichiers** | Envoi direct d'un appareil à l'autre (500 Mo au plus), le PC garde tout. |
+| 📍 **Lieux et présence** | Plusieurs lieux nommés par personne (maison, université…), « où est Eve », **sonnerie à l'arrivée**, même appli fermée. |
+| 🔔 **Notifications réglables** | Chaque appareil choisit les nouveautés qu'il veut voir (notes, tâches, dates, animés, fichiers, musiques), appli fermée comprise. |
+| 🧩 **Widgets Android** | Tâches à cocher, où sont les autres, prochaine date ; et un **widget photo** (images et GIF partagés). |
+| 🎨 **Thèmes « verre dépoli »** | 8 préréglages, réglages fins, image de fond, **couleurs tirées de l'image**, codes de thème à partager. |
+| 📺 **Animés** | Recherche AniList, épisode où l'on s'est arrêtés, statut, affiches gardées hors ligne. |
+| 🎵 **Musiques** | Un morceau YouTube Music recommandé à la fois, depuis le menu Partager d'Android. |
+| ⬆️ **Mise à jour intégrée** | Automatique sur PC, téléchargée puis confirmée dans l'installeur d'Android sur téléphone. |
 
-La partie « Fichiers partagés » envoie des fichiers (500 Mo au plus) directement d'un appareil à l'autre, sans serveur. Le PC garde une copie de tout. Les téléphones téléchargent d'office les images, et le reste quand on appuie sur « Télécharger ». Sur PC, « Enregistrer » range le fichier dans le dossier Téléchargements (sur téléphone, ça viendra plus tard).
+Le détail de chaque fonctionnalité est dans **[docs/fonctionnalites.md](docs/fonctionnalites.md)**.
 
-La partie « Arrivée à la maison » (sur téléphone) : choisir à qui est le téléphone, puis, une fois chez soi, appuyer sur « Je suis à la maison : enregistrer ici » et accepter la position « Toujours autoriser ». Ensuite, dès que le téléphone entre dans un rayon de 150 m autour de la maison, même appli fermée, les autres appareils sonnent « Eve arrive à la maison » (ou Lucas). Pour que les téléphones sonnent même appli fermée, installer l'appli **ntfy** (Play Store ou F-Droid) sur chacun : le message de réveil passe par le serveur public ntfy.sh, chiffré (ntfy.sh ne voit qu'un texte illisible). Le PC écoute aussi ntfy.sh quand l'appli tourne en tâche de fond.
+<p align="center">
+  <img src="docs/captures/themes.png" width="640" alt="Préréglages de thèmes">
+</p>
 
-Sur téléphone, un widget « Eve & Lucas » peut être posé sur l'écran d'accueil (appui long sur l'écran, puis Widgets) : il montre les tâches à faire et la dernière arrivée à la maison. Cocher une tâche sur le widget fonctionne même appli fermée ; c'est enregistré à la prochaine ouverture de l'appli.
+## Installer
 
-Les appareils se synchronisent entre eux : dans la partie « Appareils », « Appairer un appareil » affiche un QR code (valable 10 minutes, une seule fois) à scanner ou à coller dans « Rejoindre avec un code » sur l'autre appareil. Ensuite, chaque modification est envoyée aux autres appareils joignables, et une synchro a lieu au moins toutes les minutes. La feuille de route complète est dans [CLAUDE.md](CLAUDE.md).
+Les fichiers sont sur la page **[Releases](https://github.com/shinytra/eve-et-lucas/releases/latest)** :
 
-## Lancer l'appli PC
+- **Windows** : installateur `…-Windows.exe`.
+- **Android** : `…-Android.apk` (téléphones ARM 64 bits), à installer en autorisant la source.
 
-1. Installer Rust : https://rustup.rs
-2. Sous Windows, WebView2 est déjà présent sur Windows 10/11. Sous Linux, installer `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`.
-3. Depuis ce dossier :
+Ensuite, les mises à jour se proposent dans l'appli. Pas à pas (SmartScreen, appairage, ntfy, permissions) : **[docs/installation.md](docs/installation.md)**.
 
-```sh
-cargo run -p eve-et-lucas-desktop
+## Comment ça marche
+
+```
+ Téléphone de Lucas ◄──────► PC (boîte aux lettres) ◄──────► Téléphone d'Eve
+          ▲                                                        ▲
+          └────────────── synchro directe si le PC est éteint ─────┘
 ```
 
-Les notes sont enregistrées dans le dossier de données de l'appli (`%APPDATA%\fr.eveetlucas.couple` sous Windows, `~/.local/share/fr.eveetlucas.couple` sous Linux).
+- **`crates/couple-core`** : toutes les données et règles métier, testées, sans réseau ni Tauri. Un document Automerge par fonctionnalité.
+- **`crates/couple-sync`** : synchro P2P avec iroh, appairage par code, partage de fichiers.
+- **`apps/desktop`** : l'appli Tauri (interface web sans étape de build + plomberie Rust).
+- **`plugins/`** : plugins Tauri maison en Kotlin pour ce que Rust ne peut pas faire sur Android (géofencing, widgets, menu Partager, installation d'APK).
 
-## Installer l'appli
+Explications complètes : **[docs/architecture.md](docs/architecture.md)**.
 
-Les fichiers à installer sont sur la page **[Releases](https://github.com/shinytra/eve-et-lucas/releases/latest)** du dépôt :
-
-- **PC Windows** : `Eve-et-Lucas-…-Windows.exe`. Windows affiche « Windows a protégé votre ordinateur » (SmartScreen) car l'appli n'est pas signée par un éditeur payant : **Informations complémentaires**, puis **Exécuter quand même**.
-- **Android** : `Eve-et-Lucas-…-Android.apk`, à ouvrir sur le téléphone en autorisant l'installation depuis cette source. Installer aussi l'appli **ntfy** (Play Store ou F-Droid). Pour téléphones ARM 64 bits (presque tous les téléphones récents). Les versions suivantes s'installent par-dessus, sans désinstaller.
-
-Pour appairer le téléphone, ouvrir « Appareils » sur le PC, puis « Scanner le QR code » sur le téléphone.
-
-### Publier une nouvelle version
-
-1. Monter `version` dans `apps/desktop/src-tauri/tauri.conf.json` (et `Cargo.toml` de l'appli).
-2. Onglet **Actions**, workflow **Version à télécharger**, **Run workflow** (ou pousser une étiquette `vX.Y.Z`). Il construit l'installateur Windows et l'APK, puis crée la Release `vX.Y.Z`.
-
-Pour que le téléphone accepte une mise à jour sans désinstaller l'appli, l'APK est signé avec la même clé à chaque version. Elle est rangée dans deux secrets du dépôt (Settings, Secrets and variables, Actions) : `ANDROID_KEYSTORE` (fichier `.jks` en base64, alias `eve-et-lucas`) et `ANDROID_KEYSTORE_PASSWORD`. Sans eux, la publication échoue (une PR signe avec une clé jetable). Pour créer une clé :
+## Développer
 
 ```sh
-keytool -genkeypair -keystore eve-et-lucas.jks -storetype PKCS12 -alias eve-et-lucas \
-  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Eve et Lucas"
-base64 -w0 eve-et-lucas.jks   # contenu du secret ANDROID_KEYSTORE
+cargo run -p eve-et-lucas-desktop   # lance l'appli PC
+cargo test --workspace              # tests du cœur
 ```
 
-Garder une copie de cette clé : si elle est perdue, il faudra désinstaller l'appli une fois sur chaque téléphone pour passer à une nouvelle clé. Android refuse aussi une mise à jour dont la version est plus ancienne : toujours monter `version`.
+Compiler, tester, publier une version et contribuer : **[docs/developpement.md](docs/developpement.md)**. Les conventions du projet et la feuille de route sont dans [CLAUDE.md](CLAUDE.md).
 
-Chaque modification de `main` fabrique aussi un APK de test dans l'onglet **Actions** (workflow **Android**, fichier **eve-et-lucas-android-debug**, gardé 14 jours).
+## Vie privée
 
-## Développer avec Claude Code
+Pas de compte, pas de serveur à nous. Seuls services tiers : le relais et l'annuaire publics d'iroh (n0) pour joindre les appareils, **ntfy.sh** pour réveiller les téléphones (messages chiffrés, illisibles pour le serveur), AniList et YouTube pour les animés et musiques. Tout le reste reste sur nos appareils.
 
-Ouvre le dossier dans Claude Code : il propose d'installer les plugins et serveurs MCP déclarés dans `.claude/settings.json` et `.mcp.json` (accepte-les). Le détail de cet outillage est dans [CLAUDE.md](CLAUDE.md). Les serveurs MCP ont besoin de Node.js 20 ou plus.
+## Licence
+
+MIT (voir `Cargo.toml`).
