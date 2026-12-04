@@ -73,4 +73,4 @@ Pas de compte, pas de serveur à nous. Seuls services tiers : le relais et l'ann
 
 ## Licence
 
-MIT (voir `Cargo.toml`).
+MIT : voir le fichier [LICENSE](LICENSE).
